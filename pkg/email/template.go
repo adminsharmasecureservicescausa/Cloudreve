@@ -1,36 +1,180 @@
 package email
 
 import (
+	"context"
 	"fmt"
+	"html/template"
+	"net/url"
+	"strings"
 
-	model "github.com/cloudreve/Cloudreve/v3/models"
-	"github.com/cloudreve/Cloudreve/v3/pkg/util"
+	"github.com/cloudreve/Cloudreve/v4/ent"
+	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
 )
 
-// NewActivationEmail 新建激活邮件
-func NewActivationEmail(userName, activateURL string) (string, string) {
-	options := model.GetSettingByNames("siteName", "siteURL", "siteTitle", "mail_activation_template")
-	replace := map[string]string{
-		"{siteTitle}":     options["siteName"],
-		"{userName}":      userName,
-		"{activationUrl}": activateURL,
-		"{siteUrl}":       options["siteURL"],
-		"{siteSecTitle}":  options["siteTitle"],
-	}
-	return fmt.Sprintf("【%s】注册激活", options["siteName"]),
-		util.Replace(replace, options["mail_activation_template"])
+type CommonContext struct {
+	SiteBasic *setting.SiteBasic
+	Logo      *setting.Logo
+	SiteUrl   string
 }
 
-// NewResetEmail 新建重设密码邮件
-func NewResetEmail(userName, resetURL string) (string, string) {
-	options := model.GetSettingByNames("siteName", "siteURL", "siteTitle", "mail_reset_pwd_template")
-	replace := map[string]string{
-		"{siteTitle}":    options["siteName"],
-		"{userName}":     userName,
-		"{resetUrl}":     resetURL,
-		"{siteUrl}":      options["siteURL"],
-		"{siteSecTitle}": options["siteTitle"],
+// ResetContext used for variables in reset email
+type ResetContext struct {
+	*CommonContext
+	User *ent.User
+	Url  string
+}
+
+// NewResetEmail generates reset email from template
+func NewResetEmail(ctx context.Context, settings setting.Provider, user *ent.User, url string) (string, string, error) {
+	templates := settings.ResetEmailTemplate(ctx)
+	if len(templates) == 0 {
+		return "", "", fmt.Errorf("reset email template not configured")
 	}
-	return fmt.Sprintf("【%s】密码重置", options["siteName"]),
-		util.Replace(replace, options["mail_reset_pwd_template"])
+
+	selected := selectTemplate(templates, user)
+	resetCtx := ResetContext{
+		CommonContext: commonContext(ctx, settings),
+		User:          user,
+		Url:           url,
+	}
+
+	tmplTitle, err := template.New("resetTitle").Parse(selected.Title)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to parse email title: %w", err)
+	}
+
+	var resTitle strings.Builder
+	err = tmplTitle.Execute(&resTitle, resetCtx.templateData())
+	if err != nil {
+		return "", "", fmt.Errorf("failed to execute email title: %w", err)
+	}
+
+	tmplBody, err := template.New("resetBody").Parse(selected.Body)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to parse email template: %w", err)
+	}
+
+	var resBody strings.Builder
+	err = tmplBody.Execute(&resBody, resetCtx.templateData())
+	if err != nil {
+		return "", "", fmt.Errorf("failed to execute email template: %w", err)
+	}
+
+	return resTitle.String(), resBody.String(), nil
+}
+
+// ActivationContext used for variables in activation email
+type ActivationContext struct {
+	*CommonContext
+	User *ent.User
+	Url  string
+}
+
+// NewActivationEmail generates activation email from template
+func NewActivationEmail(ctx context.Context, settings setting.Provider, user *ent.User, url string) (string, string, error) {
+	templates := settings.ActivationEmailTemplate(ctx)
+	if len(templates) == 0 {
+		return "", "", fmt.Errorf("activation email template not configured")
+	}
+
+	selected := selectTemplate(templates, user)
+	activationCtx := ActivationContext{
+		CommonContext: commonContext(ctx, settings),
+		User:          user,
+		Url:           url,
+	}
+
+	tmplTitle, err := template.New("activationTitle").Parse(selected.Title)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to parse email title: %w", err)
+	}
+
+	var resTitle strings.Builder
+	err = tmplTitle.Execute(&resTitle, activationCtx.templateData())
+	if err != nil {
+		return "", "", fmt.Errorf("failed to execute email title: %w", err)
+	}
+
+	tmplBody, err := template.New("activationBody").Parse(selected.Body)
+	if err != nil {
+		return "", "", fmt.Errorf("failed to parse email template: %w", err)
+	}
+
+	var resBody strings.Builder
+	err = tmplBody.Execute(&resBody, activationCtx.templateData())
+	if err != nil {
+		return "", "", fmt.Errorf("failed to execute email template: %w", err)
+	}
+
+	return resTitle.String(), resBody.String(), nil
+}
+
+func commonContext(ctx context.Context, settings setting.Provider) *CommonContext {
+	logo := settings.Logo(ctx)
+	siteUrl := settings.SiteURL(ctx)
+	resolvedLogo := *logo
+
+	// Add site url if logo is not an url
+	if !strings.HasPrefix(logo.Light, "http") {
+		logoPath, _ := url.Parse(logo.Light)
+		resolvedLogo.Light = siteUrl.ResolveReference(logoPath).String()
+	}
+
+	if !strings.HasPrefix(logo.Normal, "http") {
+		logoPath, _ := url.Parse(logo.Normal)
+		resolvedLogo.Normal = siteUrl.ResolveReference(logoPath).String()
+	}
+
+	return &CommonContext{
+		SiteBasic: settings.SiteBasic(ctx),
+		Logo:      &resolvedLogo,
+		SiteUrl:   siteUrl.String(),
+	}
+}
+
+func (c *CommonContext) templateData() map[string]any {
+	return map[string]any{
+		"SiteBasic": map[string]string{
+			"Name":        c.SiteBasic.Name,
+			"Title":       c.SiteBasic.Title,
+			"ID":          c.SiteBasic.ID,
+			"Description": c.SiteBasic.Description,
+			"Script":      c.SiteBasic.Script,
+		},
+		"Logo": map[string]string{
+			"Normal": c.Logo.Normal,
+			"Light":  c.Logo.Light,
+		},
+		"SiteUrl": c.SiteUrl,
+	}
+}
+
+func (c ResetContext) templateData() map[string]any {
+	return map[string]any{
+		"CommonContext": c.CommonContext.templateData(),
+		"User":          c.User,
+		"Url":           c.Url,
+	}
+}
+
+func (c ActivationContext) templateData() map[string]any {
+	return map[string]any{
+		"CommonContext": c.CommonContext.templateData(),
+		"User":          c.User,
+		"Url":           c.Url,
+	}
+}
+
+func selectTemplate(templates []setting.EmailTemplate, u *ent.User) setting.EmailTemplate {
+	selected := templates[0]
+	if u != nil {
+		for _, t := range templates {
+			if strings.EqualFold(t.Language, u.Settings.Language) {
+				selected = t
+				break
+			}
+		}
+	}
+
+	return selected
 }
