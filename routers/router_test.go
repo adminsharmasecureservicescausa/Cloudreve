@@ -1,251 +1,158 @@
 package routers
 
 import (
-	"github.com/cloudreve/Cloudreve/v3/pkg/conf"
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
-	model "github.com/cloudreve/Cloudreve/v3/models"
-	"github.com/jinzhu/gorm"
-	"github.com/stretchr/testify/assert"
+	"github.com/cloudreve/Cloudreve/v4/application/dependency"
+	"github.com/cloudreve/Cloudreve/v4/ent"
+	"github.com/cloudreve/Cloudreve/v4/inventory"
+	"github.com/cloudreve/Cloudreve/v4/inventory/types"
+	"github.com/cloudreve/Cloudreve/v4/middleware"
+	"github.com/cloudreve/Cloudreve/v4/pkg/auth"
+	"github.com/cloudreve/Cloudreve/v4/pkg/cache"
+	"github.com/cloudreve/Cloudreve/v4/pkg/conf"
+	"github.com/cloudreve/Cloudreve/v4/pkg/hashid"
+	"github.com/cloudreve/Cloudreve/v4/pkg/logging"
+	"github.com/cloudreve/Cloudreve/v4/pkg/serializer"
+	"github.com/cloudreve/Cloudreve/v4/pkg/setting"
+	"github.com/cloudreve/Cloudreve/v4/pkg/util"
+	"github.com/gin-contrib/static"
+	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/require"
 )
 
-func TestPing(t *testing.T) {
-	asserts := assert.New(t)
-	router := InitMasterRouter()
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/v3/site/ping", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, 200, w.Code)
-	asserts.Contains(w.Body.String(), conf.BackendVersion)
+type directLinkScopeConfig struct {
+	conf.ConfigProvider
 }
 
-func TestCaptcha(t *testing.T) {
-	asserts := assert.New(t)
-	router := InitMasterRouter()
-	w := httptest.NewRecorder()
-
-	req, _ := http.NewRequest(
-		"GET",
-		"/api/v3/site/captcha",
-		nil,
-	)
-
-	router.ServeHTTP(w, req)
-
-	asserts.Equal(200, w.Code)
-	asserts.Contains(w.Body.String(), "base64")
+func (directLinkScopeConfig) System() *conf.System {
+	return &conf.System{Mode: conf.MasterMode, SessionSecret: "direct-link-scope-test"}
 }
 
-//func TestUserSession(t *testing.T) {
-//	mutex.Lock()
-//	defer mutex.Unlock()
-//	switchToMockDB()
-//	asserts := assert.New(t)
-//	router := InitMasterRouter()
-//	w := httptest.NewRecorder()
-//
-//	// 创建测试用验证码
-//	var configD = base64Captcha.ConfigDigit{
-//		Height:     80,
-//		Width:      240,
-//		MaxSkew:    0.7,
-//		DotCount:   80,
-//		CaptchaLen: 1,
-//	}
-//	idKeyD, _ := base64Captcha.GenerateCaptcha("", configD)
-//	middleware.ContextMock = map[string]interface{}{
-//		"captchaID": idKeyD,
-//	}
-//
-//	testCases := []struct {
-//		settingRows *sqlmock.Rows
-//		userRows    *sqlmock.Rows
-//		policyRows  *sqlmock.Rows
-//		reqBody     string
-//		expected    interface{}
-//	}{
-//		// 登录信息正确，不需要验证码
-//		{
-//			settingRows: sqlmock.NewRows([]string{"name", "value", "type"}).
-//				AddRow("login_captcha", "0", "login"),
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}"),
-//			expected: serializer.BuildUserResponse(model.User{
-//				Email: "admin@cloudreve.org",
-//				Nick:  "admin",
-//				Policy: model.Policy{
-//					Type:              "local",
-//					OptionsSerialized: model.PolicyOption{FileType: []string{}},
-//				},
-//			}),
-//		},
-//		// 登录信息正确，需要验证码,验证码错误
-//		{
-//			settingRows: sqlmock.NewRows([]string{"name", "value", "type"}).
-//				AddRow("login_captcha", "1", "login"),
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}"),
-//			expected: serializer.ParamErr("验证码错误", nil),
-//		},
-//		// 邮箱正确密码错误
-//		{
-//			settingRows: sqlmock.NewRows([]string{"name", "value", "type"}).
-//				AddRow("login_captcha", "0", "login"),
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}"),
-//			expected: serializer.Err(401, "用户邮箱或密码错误", nil),
-//		},
-//		//邮箱格式不正确
-//		{
-//			reqBody:  `{"userName":"admin@cloudreve","captchaCode":"captchaCode","Password":"admin123"}`,
-//			expected: serializer.Err(40001, "邮箱格式不正确", errors.New("Key: 'UserLoginService.UserName' Error:Field validation for 'UserName' failed on the 'email' tag")),
-//		},
-//		// 用户被Ban
-//		{
-//			settingRows: sqlmock.NewRows([]string{"name", "value", "type"}).
-//				AddRow("login_captcha", "0", "login"),
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options", "status"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}", model.Baned),
-//			expected: serializer.Err(403, "该账号已被封禁", nil),
-//		},
-//		// 用户未激活
-//		{
-//			settingRows: sqlmock.NewRows([]string{"name", "value", "type"}).
-//				AddRow("login_captcha", "0", "login"),
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options", "status"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}", model.NotActivicated),
-//			expected: serializer.Err(403, "该账号未激活", nil),
-//		},
-//	}
-//
-//	for k, testCase := range testCases {
-//		if testCase.settingRows != nil {
-//			mock.ExpectQuery("^SELECT (.+)").WillReturnRows(testCase.settingRows)
-//		}
-//		if testCase.userRows != nil {
-//			mock.ExpectQuery("^SELECT (.+)").WillReturnRows(testCase.userRows)
-//		}
-//		if testCase.policyRows != nil {
-//			mock.ExpectQuery("^SELECT \\* FROM `(.+)` WHERE `(.+)`\\.`deleted_at` IS NULL AND \\(\\(`policies`.`id` = 1\\)\\)(.+)$").WillReturnRows(testCase.policyRows)
-//		}
-//		req, _ := http.NewRequest(
-//			"POST",
-//			"/api/v3/user/session",
-//			bytes.NewReader([]byte(testCase.reqBody)),
-//		)
-//		router.ServeHTTP(w, req)
-//
-//		asserts.Equal(200, w.Code)
-//		expectedJSON, _ := json.Marshal(testCase.expected)
-//		asserts.JSONEq(string(expectedJSON), w.Body.String(), "测试用例：%d", k)
-//
-//		w.Body.Reset()
-//		asserts.NoError(mock.ExpectationsWereMet())
-//		model.ClearCache()
-//	}
-//
-//}
-//
-//func TestSessionAuthCheck(t *testing.T) {
-//	mutex.Lock()
-//	defer mutex.Unlock()
-//	switchToMockDB()
-//	asserts := assert.New(t)
-//	router := InitMasterRouter()
-//	w := httptest.NewRecorder()
-//
-//	mock.ExpectQuery("^SELECT (.+)").WillReturnRows(sqlmock.NewRows([]string{"email", "nick", "password", "options"}).
-//		AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}"))
-//	expectedUser, _ := model.GetUserByID(1)
-//
-//	testCases := []struct {
-//		userRows    *sqlmock.Rows
-//		sessionMock map[string]interface{}
-//		contextMock map[string]interface{}
-//		expected    interface{}
-//	}{
-//		// 未登录
-//		{
-//			expected: serializer.CheckLogin(),
-//		},
-//		// 登录正常
-//		{
-//			userRows: sqlmock.NewRows([]string{"email", "nick", "password", "options"}).
-//				AddRow("admin@cloudreve.org", "admin", "CKLmDKa1C9SD64vU:76adadd4fd4bad86959155f6f7bc8993c94e7adf", "{}"),
-//			sessionMock: map[string]interface{}{"user_id": 1},
-//			expected:    serializer.BuildUserResponse(expectedUser),
-//		},
-//		// UID不存在
-//		{
-//			userRows:    sqlmock.NewRows([]string{"email", "nick", "password", "options"}),
-//			sessionMock: map[string]interface{}{"user_id": -1},
-//			expected:    serializer.CheckLogin(),
-//		},
-//	}
-//
-//	for _, testCase := range testCases {
-//		req, _ := http.NewRequest(
-//			"GET",
-//			"/api/v3/user/me",
-//			nil,
-//		)
-//		if testCase.userRows != nil {
-//			mock.ExpectQuery("^SELECT (.+)").WillReturnRows(testCase.userRows)
-//		}
-//		middleware.ContextMock = testCase.contextMock
-//		middleware.SessionMock = testCase.sessionMock
-//		router.ServeHTTP(w, req)
-//		expectedJSON, _ := json.Marshal(testCase.expected)
-//
-//		asserts.Equal(200, w.Code)
-//		asserts.JSONEq(string(expectedJSON), w.Body.String())
-//		asserts.NoError(mock.ExpectationsWereMet())
-//
-//		w.Body.Reset()
-//	}
-//
-//}
+func (directLinkScopeConfig) Cors() *conf.Cors {
+	return &conf.Cors{AllowOrigins: []string{"UNSET"}}
+}
 
-func TestSiteConfigRoute(t *testing.T) {
-	switchToMemDB()
-	asserts := assert.New(t)
-	router := InitMasterRouter()
-	w := httptest.NewRecorder()
+type directLinkScopeTokenAuth struct {
+	auth.TokenAuth
+	scopes []string
+}
 
-	req, _ := http.NewRequest(
-		"GET",
-		"/api/v3/site/config",
-		nil,
-	)
-	router.ServeHTTP(w, req)
-	asserts.Equal(200, w.Code)
-	asserts.Contains(w.Body.String(), "Cloudreve")
+func (a *directLinkScopeTokenAuth) VerifyAndRetrieveUser(c *gin.Context) (bool, error) {
+	util.WithValue(c, inventory.UserIDCtx{}, 1)
+	if a.scopes != nil {
+		util.WithValue(c, auth.ScopeContextKey{}, a.scopes)
+	}
+	return false, nil
+}
 
-	w.Body.Reset()
+type directLinkScopeUsers struct {
+	inventory.UserClient
+}
 
-	// 消除无效值
-	model.DB.Model(&model.Setting{
-		Model: gorm.Model{
-			ID: 2,
+func (directLinkScopeUsers) GetLoginUserByID(context.Context, int) (*ent.User, error) {
+	return &ent.User{ID: 1}, nil
+}
+
+type directLinkScopeDep struct {
+	dependency.Dep
+	tokenAuth *directLinkScopeTokenAuth
+	encoder   hashid.Encoder
+}
+
+func (*directLinkScopeDep) ConfigProvider() conf.ConfigProvider { return directLinkScopeConfig{} }
+func (*directLinkScopeDep) Logger() logging.Logger {
+	return logging.NewConsoleLogger(logging.LevelError)
+}
+func (*directLinkScopeDep) ServerStaticFS() static.ServeFileSystem { return nil }
+func (*directLinkScopeDep) KV() cache.Driver                       { return nil }
+func (*directLinkScopeDep) GeneralAuth() auth.Auth                 { return nil }
+func (*directLinkScopeDep) SettingProvider() setting.Provider      { return nil }
+func (*directLinkScopeDep) UserClient() inventory.UserClient       { return directLinkScopeUsers{} }
+func (d *directLinkScopeDep) HashIDEncoder() hashid.Encoder        { return d.encoder }
+func (d *directLinkScopeDep) TokenAuth() auth.TokenAuth            { return d.tokenAuth }
+func (d *directLinkScopeDep) ForkWithLogger(ctx context.Context, _ logging.Logger) context.Context {
+	return context.WithValue(ctx, dependency.DepCtx{}, d)
+}
+
+func TestDirectLinkRoutesRequireWriteScope(t *testing.T) {
+	oldMode := gin.Mode()
+	oldStore := middleware.Store
+	gin.SetMode(gin.TestMode)
+	t.Cleanup(func() {
+		gin.SetMode(oldMode)
+		middleware.Store = oldStore
+	})
+
+	tokenAuth := &directLinkScopeTokenAuth{}
+	encoder, err := hashid.New("direct-link-scope-test")
+	require.NoError(t, err)
+	router := initMasterRouter(&directLinkScopeDep{tokenAuth: tokenAuth, encoder: encoder})
+	tests := []struct {
+		name          string
+		scopes        []string
+		wantCode      int
+		requiredScope string
+	}{
+		{
+			name:          "read only",
+			scopes:        []string{"openid", types.ScopeFilesRead},
+			wantCode:      serializer.CodeInsufficientScope,
+			requiredScope: types.ScopeFilesWrite,
 		},
-	}).UpdateColumn("name", "siteName_b")
-
-	req, _ = http.NewRequest(
-		"GET",
-		"/api/v3/site/config",
-		nil,
-	)
-	router.ServeHTTP(w, req)
-	asserts.Equal(200, w.Code)
-	asserts.Contains(w.Body.String(), "\"title\"")
-
-	model.DB.Model(&model.Setting{
-		Model: gorm.Model{
-			ID: 2,
+		{
+			name:          "no file scope",
+			scopes:        []string{"openid"},
+			wantCode:      serializer.CodeInsufficientScope,
+			requiredScope: types.ScopeFilesRead,
 		},
-	}).UpdateColumn("name", "siteName")
+		{
+			name:     "write implies read",
+			scopes:   []string{"openid", types.ScopeFilesWrite},
+			wantCode: serializer.CodeParamErr,
+		},
+		{
+			name:     "read and write",
+			scopes:   []string{"openid", types.ScopeFilesRead, types.ScopeFilesWrite},
+			wantCode: serializer.CodeParamErr,
+		},
+		{
+			name:     "session without OAuth scopes",
+			wantCode: serializer.CodeParamErr,
+		},
+	}
+	for _, route := range []struct {
+		method string
+		path   string
+	}{
+		{method: http.MethodPut, path: "/api/v4/file/source"},
+		{method: http.MethodDelete, path: "/api/v4/file/source/!"},
+	} {
+		for _, test := range tests {
+			t.Run(route.method+"/"+test.name, func(t *testing.T) {
+				tokenAuth.scopes = test.scopes
+				// Authorized requests reach input validation without mutating files.
+				req := httptest.NewRequest(route.method, route.path, strings.NewReader("{"))
+				req.Header.Set("Content-Type", "application/json")
+				recorder := httptest.NewRecorder()
+				router.ServeHTTP(recorder, req)
+
+				require.Equal(t, http.StatusOK, recorder.Code)
+				var response struct {
+					Code int    `json:"code"`
+					Msg  string `json:"msg"`
+				}
+				require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &response))
+				require.Equal(t, test.wantCode, response.Code, recorder.Body.String())
+				if test.requiredScope != "" {
+					require.Contains(t, response.Msg, test.requiredScope)
+				}
+			})
+		}
+	}
 }

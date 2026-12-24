@@ -1,4 +1,4 @@
-[中文版本](https://github.com/cloudreve/Cloudreve/blob/master/README_zh-CN.md)
+[中文版本](https://github.com/cloudreve/cloudreve/blob/master/README_zh-CN.md)
 
 <h1 align="center">
   <br>
@@ -7,97 +7,69 @@
   Cloudreve
   <br>
 </h1>
-<h4 align="center">Self-hosted file management system with muilt-cloud support.</h4>
+<h4 align="center">Self-hosted file management system with multi-cloud support.</h4>
 
 <p align="center">
-  <a href="https://github.com/cloudreve/Cloudreve/actions/workflows/test.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/cloudreve/Cloudreve/test.yml?branch=master&style=flat-square"
-         alt="GitHub Test Workflow">
+  <a href="https://dev.azure.com/abslantliu/cloudreve/_build?definitionId=6">
+    <img src="https://img.shields.io/github/check-runs/cloudreve/cloudreve/master"
+         alt="Azure pipelines">
   </a>
-  <a href="https://codecov.io/gh/cloudreve/Cloudreve"><img src="https://img.shields.io/codecov/c/github/cloudreve/Cloudreve?style=flat-square"></a>
-  <a href="https://goreportcard.com/report/github.com/cloudreve/Cloudreve">
-      <img src="https://goreportcard.com/badge/github.com/cloudreve/Cloudreve?style=flat-square">
+  <a href="https://github.com/cloudreve/cloudreve/releases">
+    <img src="https://img.shields.io/github/v/release/cloudreve/cloudreve?include_prereleases" />
   </a>
-  <a href="https://github.com/cloudreve/Cloudreve/releases">
-    <img src="https://img.shields.io/github/v/release/cloudreve/Cloudreve?include_prereleases&style=flat-square" />
+  <a href="https://github.com/cloudreve/cloudreve/releases">
+     <img src="https://badgen.net/static/release%20size/34%20MB/blue"/>
   </a>
   <a href="https://hub.docker.com/r/cloudreve/cloudreve">
-     <img src="https://img.shields.io/docker/image-size/cloudreve/cloudreve?style=flat-square"/>
+  <img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/cloudreve/cloudreve" />
   </a>
 </p>
 <p align="center">
   <a href="https://cloudreve.org">Homepage</a> •
-  <a href="https://demo.cloudreve.org">Demo</a> •
-  <a href="https://forum.cloudreve.org/">Discussion</a> •
-  <a href="https://docs.cloudreve.org/v/en/">Documents</a> •
-  <a href="https://github.com/cloudreve/Cloudreve/releases">Download</a> •
-  <a href="https://t.me/cloudreve_official">Telegram Group</a> •
-  <a href="#scroll-License">License</a>
+  <a href="https://demo.cloudreve.org">Try it</a> •
+  <a href="https://github.com/cloudreve/cloudreve/discussions">Discussion</a> •
+  <a href="https://docs.cloudreve.org">Documents</a> •
+  <a href="https://github.com/cloudreve/cloudreve/releases">Download</a> •
+  <a href="https://t.me/cloudreve_official">Telegram</a> •
+  <a href="https://discord.com/invite/WTpMFpZT76">Discord</a>
 </p>
-
-
 
 ![Screenshot](https://raw.githubusercontent.com/cloudreve/docs/master/images/homepage.png)
 
 ## :sparkles: Features
 
-* :cloud: Support storing files into Local storage, Remote storage, Qiniu, Aliyun OSS, Tencent COS, Upyun, OneDrive, S3 compatible API.
-* :outbox_tray: Upload/Download in directly transmission with speed limiting support.
-* 💾 Integrate with Aria2 to download files offline, use multiple download nodes to share the load.
-* 📚 Compress/Extract files, download files in batch.
-* 💻 WebDAV support covering all storage providers.
-* :zap:Drag&Drop to upload files or folders, with streaming upload processing.
-* :card_file_box: Drag & Drop to manage your files.
-* :family_woman_girl_boy:   Multi-users with multi-groups.
-* :link: Create share links for files and folders with expiration date.
-* :eye_speech_bubble: Preview videos, images, audios, ePub files online; edit texts, Office documents online.
-* :art: Customize theme colors, dark mode, PWA application, SPA, i18n.
-* :rocket: All-In-One packing, with all features out-of-the-box.
-* 🌈 ... ...
+- :cloud: Support storing files into Local, Remote node, OneDrive, S3 compatible API, Qiniu Kodo, Aliyun OSS, Tencent COS, Huawei Cloud OBS, Kingsoft Cloud KS3, Upyun.
+- :outbox_tray: Upload/Download in directly transmission from client to storage providers.
+- 💾 Integrate with Aria2/qBittorrent to download files in background, use multiple download nodes to share the load.
+- 📚 Compress/Extract/Preview archived files, download files in batch.
+- 💻 WebDAV support covering all storage providers.
+- :zap:Drag&Drop to upload files or folders, with parallel resumable upload support.
+- :card_file_box: Extract media metadata from files, search files by metadata or tags.
+- :family_woman_girl_boy: Multi-users with multi-groups.
+- :link: Create share links for files and folders with expiration date.
+- :eye_speech_bubble: Preview videos, images, audios, ePub files online; edit texts, diagrams, Markdown, images, Office documents online.
+- :art: Customize theme colors, dark mode, PWA application, SPA, i18n.
+- :rocket: All-in-one packaging, with all features out of the box.
+- 🌈 ... ...
 
 ## :hammer_and_wrench: Deploy
 
-Download the main binary for your target machine OS, CPU architecture and run it directly.
+To deploy Cloudreve, you can refer to [Getting started](https://docs.cloudreve.org/overview/quickstart) for a quick local deployment to test.
 
-```shell
-# Extract Cloudreve binary
-tar -zxvf cloudreve_VERSION_OS_ARCH.tar.gz
-
-# Grant execute permission
-chmod +x ./cloudreve
-
-# Start Cloudreve
-./cloudreve
-```
-
-The above is a minimum deploy example, you can refer to [Getting started](https://docs.cloudreve.org/v/en/getting-started/install) for a completed deployment.
+When you're ready to deploy Cloudreve to a production environment, you can refer to [Deploy](https://docs.cloudreve.org/overview/deploy/) for a complete deployment.
 
 ## :gear: Build
 
-You need to have `Go >= 1.18`, `node.js`, `yarn`, `zip`, [goreleaser](https://goreleaser.com/intro/) and other necessary dependencies before you can build it yourself.
+Please refer to [Build](https://docs.cloudreve.org/overview/build/) for how to build Cloudreve from source code.
 
-#### Install goreleaser
+## :rocket: Contributing
 
-```shell
-go install github.com/goreleaser/goreleaser@latest
-```
-
-#### Clone the code
-
-```shell
-git clone --recurse-submodules https://github.com/cloudreve/Cloudreve.git
-```
-
-#### Compile
-
-```shell
-goreleaser build --clean --single-target --snapshot
-```
+If you're interested in contributing to Cloudreve, please refer to [Contributing](https://docs.cloudreve.org/api/contributing/) for how to contribute to Cloudreve.
 
 ## :alembic: Stacks
 
-* [Go](https://golang.org/) + [Gin](https://github.com/gin-gonic/gin)
-* [React](https://github.com/facebook/react) + [Redux](https://github.com/reduxjs/redux) + [Material-UI](https://github.com/mui-org/material-ui)
+- [Go](https://golang.org/) + [Gin](https://github.com/gin-gonic/gin) + [ent](https://github.com/ent/ent)
+- [React](https://github.com/facebook/react) + [Redux](https://github.com/reduxjs/redux) + [Material-UI](https://github.com/mui-org/material-ui)
 
 ## :scroll: License
 
